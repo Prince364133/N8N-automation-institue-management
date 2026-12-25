@@ -1,0 +1,562 @@
+{
+  "name": "04_Student_Fees_And_Payments",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Payment Recording Form",
+        "formDescription": "Record student payments (Authorised Staff Only)",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Student ID",
+              "fieldType": "text",
+              "requiredField": true,
+              "fieldOptions": []
+            },
+            {
+              "fieldLabel": "Payment Amount",
+              "fieldType": "number",
+              "requiredField": true,
+              "fieldOptions": []
+            },
+            {
+              "fieldLabel": "Payment Date",
+              "fieldType": "date",
+              "requiredField": true,
+              "fieldOptions": []
+            },
+            {
+              "fieldLabel": "Transaction Reference",
+              "fieldType": "text",
+              "requiredField": true,
+              "fieldOptions": []
+            },
+            {
+              "fieldLabel": "Payment Status",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": [
+                {
+                  "optionName": "Verified",
+                  "optionValue": "Verified"
+                },
+                {
+                  "optionName": "Pending",
+                  "optionValue": "Pending"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "id": "form-trigger",
+      "name": "Form Trigger",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "validate-student-id",
+              "leftValue": "={{$json['Student ID']}}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "isNotEmpty"
+              }
+            },
+            {
+              "id": "validate-amount",
+              "leftValue": "={{$json['Payment Amount']}}",
+              "rightValue": "0",
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            },
+            {
+              "id": "validate-date",
+              "leftValue": "={{$json['Payment Date']}}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "isNotEmpty"
+              }
+            },
+            {
+              "id": "validate-reference",
+              "leftValue": "={{$json['Transaction Reference']}}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "isNotEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "validate-payment",
+      "name": "IF - Validate Payment",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "operation": "lookup",
+        "sheetId": "YOUR_SPREADSHEET_ID",
+        "range": "Students!A:G",
+        "options": {
+          "lookupColumn": "student_id",
+          "lookupValue": "={{$json['Student ID']}}"
+        }
+      },
+      "id": "search-students",
+      "name": "Google Sheets - Search Students",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [650, 200],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "google-sheets-credential",
+          "name": "Google Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "student-exists",
+              "leftValue": "={{$json}}",
+              "rightValue": "",
+              "operator": {
+                "type": "object",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "verify-student",
+      "name": "IF - Verify Student Exists",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [850, 200]
+    },
+    {
+      "parameters": {
+        "operation": "lookup",
+        "sheetId": "YOUR_SPREADSHEET_ID",
+        "range": "Fees!A:E",
+        "options": {
+          "lookupColumn": "student_id",
+          "lookupValue": "={{$('Form Trigger').item.json['Student ID']}}"
+        }
+      },
+      "id": "search-fees",
+      "name": "Google Sheets - Search Fees",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [1050, 200],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "google-sheets-credential",
+          "name": "Google Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Calculate updated fees\nconst currentPaid = $json.paid_amount || 0;\nconst totalFees = $json.total_fees || 0;\nconst newPayment = $('Form Trigger').item.json['Payment Amount'];\nconst newPaidAmount = currentPaid + newPayment;\nconst newPendingAmount = totalFees - newPaidAmount;\n\n// Validate\nif (newPaidAmount > totalFees) {\n  throw new Error('Payment amount exceeds total fees');\n}\n\nreturn {\n  json: {\n    ...$json,\n    new_paid_amount: newPaidAmount,\n    new_pending_amount: newPendingAmount,\n    payment_amount: newPayment\n  }\n};"
+      },
+      "id": "calculate-fees",
+      "name": "Code Node - Calculate Updated Fees",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1250, 200]
+    },
+    {
+      "parameters": {
+        "operation": "lookup",
+        "sheetId": "YOUR_SPREADSHEET_ID",
+        "range": "Payments!A:F",
+        "options": {
+          "lookupColumn": "reference",
+          "lookupValue": "={{$('Form Trigger').item.json['Transaction Reference']}}"
+        }
+      },
+      "id": "check-duplicate-transaction",
+      "name": "Google Sheets - Check Duplicate Transaction",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [1450, 200],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "google-sheets-credential",
+          "name": "Google Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "no-duplicate",
+              "leftValue": "={{$json}}",
+              "rightValue": "",
+              "operator": {
+                "type": "object",
+                "operation": "isEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "check-duplicate-if",
+      "name": "IF - No Duplicate Transaction",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1650, 200]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "payment-id",
+              "name": "payment_id",
+              "value": "={{$now.format('yyyyMMddHHmmss')}}",
+              "type": "string"
+            },
+            {
+              "id": "student-id",
+              "name": "student_id",
+              "value": "={{$('Form Trigger').item.json['Student ID']}}",
+              "type": "string"
+            },
+            {
+              "id": "amount",
+              "name": "amount",
+              "value": "={{$('Form Trigger').item.json['Payment Amount']}}",
+              "type": "number"
+            },
+            {
+              "id": "payment-date",
+              "name": "payment_date",
+              "value": "={{$('Form Trigger').item.json['Payment Date']}}",
+              "type": "string"
+            },
+            {
+              "id": "reference",
+              "name": "reference",
+              "value": "={{$('Form Trigger').item.json['Transaction Reference']}}",
+              "type": "string"
+            },
+            {
+              "id": "status",
+              "name": "status",
+              "value": "={{$('Form Trigger').item.json['Payment Status']}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "prepare-payment",
+      "name": "Prepare Payment Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.2,
+      "position": [1850, 200]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "sheetId": "YOUR_SPREADSHEET_ID",
+        "range": "Payments!A:F",
+        "options": {}
+      },
+      "id": "append-payment",
+      "name": "Google Sheets - Append Payment Record",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [2050, 200],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "google-sheets-credential",
+          "name": "Google Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "sheetId": "YOUR_SPREADSHEET_ID",
+        "range": "Fees!A:E",
+        "key": "student_id",
+        "options": {}
+      },
+      "id": "update-fees",
+      "name": "Google Sheets - Update Fees Summary",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [2250, 200],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "google-sheets-credential",
+          "name": "Google Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "subject": "Payment Received – Institute Fee Record",
+        "emailType": "html",
+        "fromEmail": "admin@institute.com",
+        "toEmail": "={{$('Google Sheets - Search Students').item.json.email}}",
+        "message": "Hello {{ $('Google Sheets - Search Students').item.json.name }},\n\nWe have received your payment.\n\nStudent ID: {{ $('Form Trigger').item.json['Student ID'] }}\nAmount: {{ $('Form Trigger').item.json['Payment Amount'] }}\nPayment Date: {{ $('Form Trigger').item.json['Payment Date'] }}\nTransaction Reference: {{ $('Form Trigger').item.json['Transaction Reference'] }}\nRemaining Pending Amount: {{ $('Code Node - Calculate Updated Fees').item.json.new_pending_amount }}\n\nThank you for your payment.\n\nRegards,\nInstitute Administration Team"
+      },
+      "id": "send-acknowledgement",
+      "name": "Gmail - Payment Acknowledgement",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [2450, 200],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "gmail-credential",
+          "name": "Gmail"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "Payment recorded successfully. Payment ID: {{ $json.payment_id }}"
+      },
+      "id": "success-response",
+      "name": "Success Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [2650, 200]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "Transaction reference already exists. Please use a unique reference."
+      },
+      "id": "duplicate-response",
+      "name": "Duplicate Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1850, 400]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "Invalid Student ID. Please verify the student details."
+      },
+      "id": "invalid-student-response",
+      "name": "Invalid Student Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1050, 400]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "Please fill in all required fields with valid values."
+      },
+      "id": "error-response",
+      "name": "Error Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [650, 400]
+    }
+  ],
+  "connections": {
+    "Form Trigger": {
+      "main": [
+        [
+          {
+            "node": "IF - Validate Payment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Validate Payment": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets - Search Students",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets - Search Students": {
+      "main": [
+        [
+          {
+            "node": "IF - Verify Student Exists",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Verify Student Exists": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets - Search Fees",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Invalid Student Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets - Search Fees": {
+      "main": [
+        [
+          {
+            "node": "Code Node - Calculate Updated Fees",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code Node - Calculate Updated Fees": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets - Check Duplicate Transaction",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets - Check Duplicate Transaction": {
+      "main": [
+        [
+          {
+            "node": "IF - No Duplicate Transaction",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - No Duplicate Transaction": {
+      "main": [
+        [
+          {
+            "node": "Prepare Payment Data",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Duplicate Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Payment Data": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets - Append Payment Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets - Append Payment Record": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets - Update Fees Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets - Update Fees Summary": {
+      "main": [
+        [
+          {
+            "node": "Gmail - Payment Acknowledgement",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail - Payment Acknowledgement": {
+      "main": [
+        [
+          {
+            "node": "Success Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 1,
+  "updatedAt": "2024-12-14T00:00:00.000Z",
+  "versionId": "1"
+}

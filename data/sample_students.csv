@@ -1,0 +1,6 @@
+student_id,name,email,contact,batch,status,created_at
+STU-20241214-001,John Doe,john.doe@example.com,+1234567890,Batch-A,Pending Verification,2024-12-14
+STU-20241214-002,Jane Smith,jane.smith@example.com,+0987654321,Batch-B,Active,2024-12-14
+STU-20241214-003,Bob Johnson,bob.johnson@example.com,+1122334455,Batch-A,Active,2024-12-14
+STU-20241214-004,Alice Williams,alice.williams@example.com,+5566778899,Batch-C,Pending Verification,2024-12-14
+STU-20241214-005,Charlie Brown,charlie.brown@example.com,+9988776655,Batch-B,Active,2024-12-14

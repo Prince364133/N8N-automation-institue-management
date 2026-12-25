@@ -1,0 +1,6 @@
+student_id,date,batch,status,marked_by
+STU-20241214-001,2024-12-14,Batch-A,Present,trainer@institute.com
+STU-20241214-002,2024-12-14,Batch-B,Absent,trainer@institute.com
+STU-20241214-003,2024-12-14,Batch-A,Present,trainer@institute.com
+STU-20241214-001,2024-12-13,Batch-A,Present,trainer@institute.com
+STU-20241214-002,2024-12-13,Batch-B,Present,trainer@institute.com

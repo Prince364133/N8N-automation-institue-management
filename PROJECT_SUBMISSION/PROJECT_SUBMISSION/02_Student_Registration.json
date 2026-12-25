@@ -1,0 +1,450 @@
+{
+  "name": "02_Student_Registration",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Student Registration Form",
+        "formDescription": "Register as a new student",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Full Name",
+              "fieldType": "text",
+              "requiredField": true,
+              "fieldOptions": []
+            },
+            {
+              "fieldLabel": "Email Address",
+              "fieldType": "email",
+              "requiredField": true,
+              "fieldOptions": []
+            },
+            {
+              "fieldLabel": "Contact Number",
+              "fieldType": "text",
+              "requiredField": true,
+              "fieldOptions": []
+            },
+            {
+              "fieldLabel": "Selected Course",
+              "fieldType": "text",
+              "requiredField": true,
+              "fieldOptions": []
+            },
+            {
+              "fieldLabel": "Selected Batch",
+              "fieldType": "text",
+              "requiredField": true,
+              "fieldOptions": []
+            }
+          ]
+        }
+      },
+      "id": "form-trigger",
+      "name": "Form Trigger",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "created-at",
+              "name": "created_at",
+              "value": "={{$now}}",
+              "type": "date"
+            }
+          ]
+        }
+      },
+      "id": "edit-fields",
+      "name": "Edit Fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.2,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "validate-name",
+              "leftValue": "={{$json['Full Name']}}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "isNotEmpty"
+              }
+            },
+            {
+              "id": "validate-email",
+              "leftValue": "={{$json['Email Address']}}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "isNotEmpty"
+              }
+            },
+            {
+              "id": "validate-contact",
+              "leftValue": "={{$json['Contact Number']}}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "isNotEmpty"
+              }
+            },
+            {
+              "id": "validate-course",
+              "leftValue": "={{$json['Selected Course']}}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "isNotEmpty"
+              }
+            },
+            {
+              "id": "validate-batch",
+              "leftValue": "={{$json['Selected Batch']}}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "isNotEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "validate-required",
+      "name": "IF - Validate Required Fields",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "operation": "lookup",
+        "sheetId": "YOUR_SPREADSHEET_ID",
+        "range": "Students!A:G",
+        "options": {
+          "lookupColumn": "email",
+          "lookupValue": "={{$json['Email Address']}}"
+        }
+      },
+      "id": "search-students",
+      "name": "Google Sheets - Search Students",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [850, 200],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "google-sheets-credential",
+          "name": "Google Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "check-duplicate",
+              "leftValue": "={{$json}}",
+              "rightValue": "",
+              "operator": {
+                "type": "object",
+                "operation": "isEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "check-duplicate",
+      "name": "IF - Check Duplicate Email",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1050, 200]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Generate unique student ID\nconst date = new Date();\nconst dateStr = date.toISOString().slice(0,10).replace(/-/g, '');\nconst uniqueId = Math.random().toString(36).substring(2, 8).toUpperCase();\nconst studentId = `STU-${dateStr}-${uniqueId}`;\n\nreturn {\n  json: {\n    ...items[0].json,\n    student_id: studentId,\n    name: items[0].json['Full Name'],\n    email: items[0].json['Email Address'],\n    contact: items[0].json['Contact Number'],\n    batch: items[0].json['Selected Batch'],\n    status: 'Pending Verification'\n  }\n};"
+      },
+      "id": "generate-student-id",
+      "name": "Code Node - Generate Student ID",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1250, 200]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "sheetId": "YOUR_SPREADSHEET_ID",
+        "range": "Students!A:G",
+        "options": {}
+      },
+      "id": "append-student",
+      "name": "Google Sheets - Append Student Record",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [1450, 200],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "google-sheets-credential",
+          "name": "Google Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "sheetId": "YOUR_SPREADSHEET_ID",
+        "range": "Fees!A:E",
+        "options": {}
+      },
+      "id": "init-fees",
+      "name": "Google Sheets - Initialize Fees Record",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [1650, 200],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "google-sheets-credential",
+          "name": "Google Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "subject": "We Received Your Registration",
+        "emailType": "html",
+        "fromEmail": "admin@institute.com",
+        "toEmail": "={{$('Form Trigger').item.json['Email Address']}}",
+        "message": "Hello {{ $('Form Trigger').item.json['Full Name'] }},\n\nThank you for submitting your registration.\n\nWe have successfully received your details.\n\nYour Student Reference ID is {{ $json.student_id }}.\n\nOur institute team will verify your registration and contact you regarding the next steps.\n\nThank you.\n\nRegards,\nInstitute Administration Team"
+      },
+      "id": "send-confirmation",
+      "name": "Gmail - Registration Confirmation",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [1850, 200],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "gmail-credential",
+          "name": "Gmail"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "Registration successful! Your Student ID is {{ $json.student_id }}. Please check your email for confirmation."
+      },
+      "id": "success-response",
+      "name": "Success Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [2050, 200]
+    },
+    {
+      "parameters": {
+        "subject": "Duplicate Registration Attempt",
+        "emailType": "html",
+        "fromEmail": "admin@institute.com",
+        "toEmail": "staff@institute.com",
+        "message": "A duplicate registration attempt was detected:\n\nEmail: {{ $('Form Trigger').item.json['Email Address'] }}\nName: {{ $('Form Trigger').item.json['Full Name'] }}\n\nPlease review and take appropriate action."
+      },
+      "id": "notify-duplicate",
+      "name": "Gmail - Notify Duplicate",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [1250, 400],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "gmail-credential",
+          "name": "Gmail"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "This email is already registered. Please contact administration if you believe this is an error."
+      },
+      "id": "duplicate-response",
+      "name": "Duplicate Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1450, 400]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "Please fill in all required fields (Full Name, Email, Contact, Course, Batch)."
+      },
+      "id": "error-response",
+      "name": "Error Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [850, 400]
+    }
+  ],
+  "connections": {
+    "Form Trigger": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "IF - Validate Required Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Validate Required Fields": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets - Search Students",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets - Search Students": {
+      "main": [
+        [
+          {
+            "node": "IF - Check Duplicate Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Check Duplicate Email": {
+      "main": [
+        [
+          {
+            "node": "Code Node - Generate Student ID",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gmail - Notify Duplicate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code Node - Generate Student ID": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets - Append Student Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets - Append Student Record": {
+      "main": [
+        [
+          {
+            "node": "Prepare Fees Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Fees Data": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets - Initialize Fees Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets - Initialize Fees Record": {
+      "main": [
+        [
+          {
+            "node": "Gmail - Registration Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail - Registration Confirmation": {
+      "main": [
+        [
+          {
+            "node": "Success Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail - Notify Duplicate": {
+      "main": [
+        [
+          {
+            "node": "Duplicate Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 1,
+  "updatedAt": "2024-12-14T00:00:00.000Z",
+  "versionId": "1"
+}

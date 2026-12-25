@@ -1,0 +1,221 @@
+{
+  "name": "05_AI_Weekly_Progress_Report",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * 1"
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger",
+      "name": "Schedule Trigger - Weekly",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "sheetId": "YOUR_SPREADSHEET_ID",
+        "range": "Weekly_Progress!A:E",
+        "options": {}
+      },
+      "id": "get-weekly-progress",
+      "name": "Google Sheets - Get Weekly_Progress Records",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [450, 300],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "google-sheets-credential",
+          "name": "Google Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Filter records for current week\nconst now = new Date();\nconst weekStart = new Date(now);\nweekStart.setDate(now.getDate() - now.getDay() + 1); // Monday\nweekStart.setHours(0, 0, 0, 0);\n\nconst filtered = items.filter(item => {\n  const itemDate = new Date(item.json.week_start);\n  return itemDate >= weekStart;\n});\n\nreturn filtered.map(item => ({ json: item.json }));"
+      },
+      "id": "filter-by-week",
+      "name": "Filter Records by Reporting Week",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combinationMode": "multiplex",
+        "options": {}
+      },
+      "id": "aggregate-by-batch",
+      "name": "Aggregate Records by Batch",
+      "type": "n8n-nodes-base.aggregateItems",
+      "typeVersion": 1,
+      "position": [850, 300]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "You are an assistant that prepares professional weekly training reports for an educational institute.\n\nUse only the information supplied in the records.\n\nNever invent:\n- Topics\n- Dates\n- Attendance\n- Student performance\n- Trainer comments\n\nInput:\n\nBatch: {{ $json.batch }}\nWeek: {{ $json.week_start }}\nCompleted Topics: {{ $json.completed_topics }}\nUpcoming Topics: {{ $json.upcoming_topics }}\nTrainer Remarks: {{ $json.trainer_remarks }}\n\nGenerate a professional report containing:\n\n1. Batch Name\n2. Reporting Week\n3. Completed Topics\n4. Upcoming Topics\n5. Trainer Remarks\n6. Items Requiring Follow-up\n\nIf any information is missing, write:\n\nNot provided.\n\nUse a clean, professional report format.",
+        "options": {
+          "systemMessage": "You are a professional report generator for educational institutes."
+        }
+      },
+      "id": "generate-report",
+      "name": "LLM Chain - Generate Report Summary",
+      "type": "@n8n/n8n-nodes-langchain.lmChatChain",
+      "typeVersion": 1.3,
+      "position": [1050, 300],
+      "credentials": {
+        "openAiApi": {
+          "id": "openai-credential",
+          "name": "OpenAI API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "name": "={{`Weekly Progress Report - ${$json.batch} - ${$now.format('yyyy-MM-dd')}`}}",
+        "content": "={{$json.text}}",
+        "options": {}
+      },
+      "id": "create-doc",
+      "name": "Google Docs - Create Report",
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [1250, 300],
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "google-docs-credential",
+          "name": "Google Docs"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "subject": "Weekly Progress Report - {{ $json.batch }}",
+        "emailType": "html",
+        "fromEmail": "admin@institute.com",
+        "toEmail": "admin@institute.com",
+        "message": "Hello,\n\nThe weekly progress report for {{ $json.batch }} has been generated.\n\nReport Link: {{ $json.url }}\n\nPlease review the report and take necessary actions.\n\nRegards,\nInstitute Administration Team"
+      },
+      "id": "send-report",
+      "name": "Gmail - Send Report Link",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [1450, 300],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "gmail-credential",
+          "name": "Gmail"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "Weekly progress reports generated and sent successfully."
+      },
+      "id": "success-response",
+      "name": "Success Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1650, 300]
+    }
+  ],
+  "connections": {
+    "Schedule Trigger - Weekly": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets - Get Weekly_Progress Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets - Get Weekly_Progress Records": {
+      "main": [
+        [
+          {
+            "node": "Filter Records by Reporting Week",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Records by Reporting Week": {
+      "main": [
+        [
+          {
+            "node": "Aggregate Records by Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate Records by Batch": {
+      "main": [
+        [
+          {
+            "node": "LLM Chain - Generate Report Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM Chain - Generate Report Summary": {
+      "main": [
+        [
+          {
+            "node": "Google Docs - Create Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Docs - Create Report": {
+      "main": [
+        [
+          {
+            "node": "Gmail - Send Report Link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail - Send Report Link": {
+      "main": [
+        [
+          {
+            "node": "Success Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 1,
+  "updatedAt": "2024-12-14T00:00:00.000Z",
+  "versionId": "1"
+}

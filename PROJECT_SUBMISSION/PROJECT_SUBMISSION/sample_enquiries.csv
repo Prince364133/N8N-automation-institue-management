@@ -1,0 +1,6 @@
+enquiry_id,student_name,email,message,category,confidence,status,created_at
+ENQ-001,Alice Brown,alice@example.com,What are the course fees?,Fees,0.95,Responded,2024-12-14
+ENQ-002,Bob Wilson,bob@example.com,When does the next batch start?,Course,0.88,Responded,2024-12-14
+ENQ-003,Carol Davis,carol@example.com,I have a complaint about the instructor,Complaint,0.92,Pending,2024-12-14
+ENQ-004,David Evans,david@example.com,What is the attendance policy?,Attendance,0.85,Responded,2024-12-14
+ENQ-005,Eva Foster,eva@example.com,How do I register for the course?,Admission,0.90,Responded,2024-12-14

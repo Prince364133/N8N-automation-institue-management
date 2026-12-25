@@ -1,0 +1,255 @@
+{
+  "name": "Error_Handler",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 */5 * * *"
+            }
+          ]
+        }
+      },
+      "id": "error-trigger",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "error-id",
+              "name": "error_id",
+              "value": "={{$now.format('yyyyMMddHHmmss')}}",
+              "type": "string"
+            },
+            {
+              "id": "workflow-name",
+              "name": "workflow_name",
+              "value": "={{$json.workflow}}",
+              "type": "string"
+            },
+            {
+              "id": "execution-id",
+              "name": "execution_id",
+              "value": "={{$json.executionId}}",
+              "type": "string"
+            },
+            {
+              "id": "error-message",
+              "name": "error_message",
+              "value": "={{$json.error.message}}",
+              "type": "string"
+            },
+            {
+              "id": "timestamp",
+              "name": "timestamp",
+              "value": "={{$now}}",
+              "type": "date"
+            },
+            {
+              "id": "status",
+              "name": "status",
+              "value": "Pending",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "prepare-error-data",
+      "name": "Prepare Error Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.2,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "sheetId": "YOUR_SPREADSHEET_ID",
+        "range": "Error_Logs!A:F",
+        "options": {}
+      },
+      "id": "log-error",
+      "name": "Google Sheets - Log Error",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [650, 300],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "google-sheets-credential",
+          "name": "Google Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "critical-error",
+              "leftValue": "={{$json.error_message.toLowerCase()}}",
+              "rightValue": "critical",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "check-critical",
+      "name": "IF - Check Critical Error",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [850, 300]
+    },
+    {
+      "parameters": {
+        "subject": "CRITICAL ERROR: {{ $json.workflow_name }}",
+        "emailType": "html",
+        "fromEmail": "admin@institute.com",
+        "toEmail": "admin@institute.com",
+        "message": "A critical error has occurred:\n\nWorkflow: {{ $json.workflow_name }}\nExecution ID: {{ $json.execution_id }}\nError: {{ $json.error_message }}\nTimestamp: {{ $json.timestamp }}\n\nPlease investigate immediately."
+      },
+      "id": "notify-admin",
+      "name": "Gmail - Notify Administrator",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [1050, 200],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "gmail-credential",
+          "name": "Gmail"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "status",
+              "name": "status",
+              "value": "Notified",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "update-status",
+      "name": "Update Status to Notified",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.2,
+      "position": [1250, 200]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "sheetId": "YOUR_SPREADSHEET_ID",
+        "range": "Error_Logs!A:F",
+        "key": "error_id",
+        "options": {}
+      },
+      "id": "update-error-log",
+      "name": "Google Sheets - Update Error Log",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [1450, 200],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "google-sheets-credential",
+          "name": "Google Sheets"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Prepare Error Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Error Data": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets - Log Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets - Log Error": {
+      "main": [
+        [
+          {
+            "node": "IF - Check Critical Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Check Critical Error": {
+      "main": [
+        [
+          {
+            "node": "Gmail - Notify Administrator",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Gmail - Notify Administrator": {
+      "main": [
+        [
+          {
+            "node": "Update Status to Notified",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Status to Notified": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets - Update Error Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 1,
+  "updatedAt": "2024-12-14T00:00:00.000Z",
+  "versionId": "1"
+}
